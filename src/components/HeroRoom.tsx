@@ -34,7 +34,7 @@ export default function HeroRoom() {
   const open = useCallback((key: RoomHotspotKey) => router.push(ROUTES[key]), [router]);
 
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} data-night={night}>
       <RoomScene standing={false} night={night} hotspots={hotspots} onHotspot={open} />
       <div className={styles.caption}>{t.hint[lang]}</div>
       <button

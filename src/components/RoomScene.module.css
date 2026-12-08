@@ -98,6 +98,11 @@
   cursor: grabbing;
 }
 
+/* Over something clickable in the scene (PC case, LED strip, main screen) */
+.stage[data-hot='true'] {
+  cursor: pointer;
+}
+
 .canvas {
   display: block;
   width: 100%;
@@ -147,7 +152,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--paper);
+  color: var(--ink);
   cursor: pointer;
   will-change: transform;
   transition: opacity 0.3s;
@@ -163,8 +168,8 @@
   inset: 0;
   border-radius: 50%;
   background: var(--accent);
-  border: 2px solid var(--paper);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  border: 2.5px solid #fff;
+  box-shadow: 0 3px 10px rgba(90, 60, 30, 0.35);
   transition: transform 0.2s;
 }
 
@@ -187,11 +192,12 @@
   top: 50%;
   left: 26px;
   translate: 0 -50%;
-  padding: 6px 10px;
-  background: rgba(20, 17, 13, 0.82);
-  border: 1px solid rgba(241, 234, 217, 0.28);
-  backdrop-filter: blur(6px);
-  transition: background 0.2s, color 0.2s, border-color 0.2s;
+  padding: 7px 12px;
+  font-weight: 700;
+  background: #fffaf1;
+  border-radius: 999px;
+  box-shadow: 0 6px 16px rgba(90, 60, 30, 0.22);
+  transition: background 0.2s, color 0.2s;
 }
 
 .hotspotLeft .hotspotLabel {
@@ -207,7 +213,6 @@
 .hotspot:hover .hotspotLabel,
 .hotspot:focus-visible .hotspotLabel {
   background: var(--accent);
-  border-color: var(--accent);
   color: #fff;
 }
 
