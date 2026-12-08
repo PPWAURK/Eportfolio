@@ -2,37 +2,41 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { useLang } from '@/i18n/context';
+import { dict } from '@/i18n/dict';
 import styles from './WipeTransition.module.css';
 
-const LABELS: Record<string, [string, string]> = {
-  '/': ['首页', 'Accueil'],
-  '/projects': ['项目', 'Projets'],
-  '/photos': ['照片', 'Photos'],
-  '/about': ['关于', 'À propos'],
-  '/cv': ['履历', 'CV'],
-  '/contact': ['联系', 'Contact'],
-};
+type NavKey = keyof typeof dict.nav;
+
+const ROUTES: { match: string; key: NavKey }[] = [
+  { match: '/', key: 'home' },
+  { match: '/projects', key: 'projects' },
+  { match: '/photos', key: 'photos' },
+  { match: '/about', key: 'about' },
+  { match: '/cv', key: 'cv' },
+  { match: '/contact', key: 'contact' },
+];
+
+function routeKey(pathname: string): NavKey | null {
+  for (const { match, key } of ROUTES) {
+    if (match === '/' ? pathname === '/' : pathname.startsWith(match)) return key;
+  }
+  return null;
+}
 
 export default function WipeTransition() {
   const pathname = usePathname();
+  const { lang } = useLang();
   const prevPath = useRef(pathname);
   const [phase, setPhase] = useState<'idle' | 'enter' | 'exit'>('idle');
-  const [label, setLabel] = useState<[string, string]>(['', '']);
+  const [navKey, setNavKey] = useState<NavKey | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (pathname === prevPath.current) return;
     prevPath.current = pathname;
 
-    let matchedLabel: [string, string] = ['', ''];
-    for (const [route, lbl] of Object.entries(LABELS)) {
-      if (route === '/' ? pathname === '/' : pathname.startsWith(route)) {
-        matchedLabel = lbl;
-        break;
-      }
-    }
-    setLabel(matchedLabel);
-
+    setNavKey(routeKey(pathname));
     setPhase('enter');
 
     timeoutRef.current = setTimeout(() => {
@@ -50,11 +54,14 @@ export default function WipeTransition() {
 
   if (phase === 'idle') return <div className={styles.overlay} />;
 
+  const primary = navKey ? dict.nav[navKey][lang] : '';
+  const secondary = navKey ? dict.nav[navKey][lang === 'fr' ? 'en' : 'fr'] : '';
+
   return (
     <div className={`${styles.overlay} ${styles[phase]}`}>
       <div className={styles.labelContainer}>
-        <div className={styles.labelZh}>{label[0]}</div>
-        <div className={styles.labelFr}>{label[1]}</div>
+        <div className={styles.labelZh}>{primary}</div>
+        <div className={styles.labelFr}>{secondary}</div>
       </div>
     </div>
   );

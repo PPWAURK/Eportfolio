@@ -5,6 +5,13 @@
   --ink: #14110d;
 }
 
+/* Registered so StarBorder's conic angle interpolates instead of jumping */
+@property --sb-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
 /* ===== Global Reset ===== */
 *,
 *::before,

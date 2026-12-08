@@ -1,6 +1,28 @@
 .hero {
   padding: 62px 56px 50px;
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(400px, 38vw, 640px);
+  gap: 40px;
+  align-items: stretch;
+}
+
+.heroText {
+  min-width: 0;
+}
+
+.heroRoom {
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .heroRoom {
+    height: clamp(380px, 60vh, 520px);
+  }
 }
 
 .heroTag {

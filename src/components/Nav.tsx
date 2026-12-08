@@ -2,19 +2,23 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useLang } from '@/i18n/context';
+import { dict } from '@/i18n/dict';
+import LangSwitcher from './LangSwitcher';
 import styles from './Nav.module.css';
 
 const NAV_LINKS = [
-  { href: '/', label: '首页', key: 'home' },
-  { href: '/projects', label: '项目', key: 'projects' },
-  { href: '/photos', label: '照片', key: 'photos' },
-  { href: '/about', label: '关于', key: 'about' },
-  { href: '/cv', label: '履历', key: 'cv' },
-  { href: '/contact', label: '联系', key: 'contact' },
-];
+  { href: '/', key: 'home' },
+  { href: '/projects', key: 'projects' },
+  { href: '/photos', key: 'photos' },
+  { href: '/about', key: 'about' },
+  { href: '/cv', key: 'cv' },
+  { href: '/contact', key: 'contact' },
+] as const;
 
 export default function Nav() {
   const pathname = usePathname();
+  const { lang } = useLang();
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
@@ -33,14 +37,15 @@ export default function Nav() {
             href={link.href}
             className={`${styles.link} ${isActive(link.href) ? styles.active : ''}`}
           >
-            {link.label}
+            {dict.nav[link.key][lang]}
           </Link>
         ))}
       </div>
       <div className={styles.right}>
-        <span className={styles.available}>● 可接单</span>
+        <LangSwitcher />
+        <span className={styles.available}>● {dict.nav.available[lang]}</span>
         <Link href="/cv.pdf" className={styles.cvButton}>
-          下载履历 ↓
+          {dict.nav.downloadCv[lang]}
         </Link>
       </div>
     </nav>

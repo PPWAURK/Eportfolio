@@ -1,0 +1,45 @@
+.switcher {
+  display: inline-flex;
+  align-items: center;
+  border: 1.5px solid var(--paper);
+  font-family: var(--font-space-mono), 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.option {
+  padding: 5px 9px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  color: var(--paper);
+  transition: background 0.2s, color 0.2s;
+  line-height: 1;
+}
+
+.option:not(:last-child) {
+  border-right: 1.5px solid var(--paper);
+}
+
+.option:hover {
+  color: var(--accent);
+}
+
+.active {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.active:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 768px) {
+  .switcher {
+    font-size: 10px;
+  }
+
+  .option {
+    padding: 4px 7px;
+  }
+}

@@ -16,6 +16,10 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Photo management
+
+Set `PHOTO_ADMIN_PASSWORD` in the server environment, then visit `/manage/photos`. The page supports multi-file uploads and lets you assign an existing country and region without editing source files. Uploaded images and their SQLite metadata are stored in the persistent `data/` Docker volume, and appear automatically on `/photos`.
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.

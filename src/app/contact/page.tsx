@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { useLang } from '@/i18n/context';
+import { dict } from '@/i18n/dict';
 import styles from './page.module.css';
 
 type FormStatus = 'idle' | 'submitting' | 'success' | 'error';
@@ -8,6 +10,7 @@ type FormStatus = 'idle' | 'submitting' | 'success' | 'error';
 const EMAIL = 'wangshihong2333@gmail.com';
 
 export default function ContactPage() {
+  const { lang } = useLang();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -23,7 +26,7 @@ export default function ContactPage() {
   const copyEmail = async () => {
     try {
       await navigator.clipboard.writeText(EMAIL);
-      showToast('已复制 ✓ Copié');
+      showToast(dict.contact.copied[lang]);
     } catch {
       showToast(EMAIL);
     }
@@ -34,16 +37,16 @@ export default function ContactPage() {
     setErrorMsg('');
 
     if (!name.trim() || name.trim().length < 2) {
-      setErrorMsg('姓名至少 2 个字符');
+      setErrorMsg(dict.contact.errName[lang]);
       return;
     }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!email || !emailRegex.test(email)) {
-      setErrorMsg('请输入有效的邮箱地址');
+      setErrorMsg(dict.contact.errEmail[lang]);
       return;
     }
     if (!message.trim() || message.trim().length < 10) {
-      setErrorMsg('消息至少 10 个字符');
+      setErrorMsg(dict.contact.errMessage[lang]);
       return;
     }
 
@@ -56,7 +59,7 @@ export default function ContactPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || '提交失败，请稍后重试');
+        setErrorMsg(data.error || dict.contact.errSubmit[lang]);
         setStatus('error');
         return;
       }
@@ -65,7 +68,7 @@ export default function ContactPage() {
       setEmail('');
       setMessage('');
     } catch {
-      setErrorMsg('网络错误，请稍后重试');
+      setErrorMsg(dict.contact.errNetwork[lang]);
       setStatus('error');
     }
   };
@@ -74,11 +77,11 @@ export default function ContactPage() {
     <div className={styles.container}>
       <div className={styles.inner}>
         <div>
-          <div className={styles.tag}>联系 · Contact · 一起做点东西</div>
+          <div className={styles.tag}>{dict.contact.tag[lang]}</div>
           <h1 className={styles.title}>
-            勾搭一下
+            {dict.contact.title[lang]}
             <br />
-            <span className={styles.titleSub}>Travaillons ensemble.</span>
+            <span className={styles.titleSub}>{dict.contact.titleSub[lang]}</span>
           </h1>
 
           {/* Email display + copy */}
@@ -87,49 +90,49 @@ export default function ContactPage() {
               {EMAIL}
             </span>
             <button className={styles.copyBtn} onClick={copyEmail}>
-              复制 / Copier
+              {dict.contact.copy[lang]}
             </button>
           </div>
 
           {/* Contact form */}
           <form className={styles.form} onSubmit={handleSubmit}>
             <div className={styles.field}>
-              <label className={styles.label} htmlFor="name">姓名 / Nom</label>
+              <label className={styles.label} htmlFor="name">{dict.contact.labelName[lang]}</label>
               <input
                 id="name"
                 className={styles.input}
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="你的名字"
+                placeholder={dict.contact.phName[lang]}
               />
             </div>
             <div className={styles.field}>
-              <label className={styles.label} htmlFor="email">邮箱 / Email</label>
+              <label className={styles.label} htmlFor="email">{dict.contact.labelEmail[lang]}</label>
               <input
                 id="email"
                 className={styles.input}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="your@email.com"
+                placeholder={dict.contact.phEmail[lang]}
               />
             </div>
             <div className={styles.field}>
-              <label className={styles.label} htmlFor="message">消息 / Message</label>
+              <label className={styles.label} htmlFor="message">{dict.contact.labelMessage[lang]}</label>
               <textarea
                 id="message"
                 className={styles.textarea}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="说说你的想法..."
+                placeholder={dict.contact.phMessage[lang]}
                 rows={5}
               />
             </div>
 
             {errorMsg && <div className={styles.error}>{errorMsg}</div>}
             {status === 'success' && (
-              <div className={styles.success}>消息已发送 ✓ Message envoyé</div>
+              <div className={styles.success}>{dict.contact.success[lang]}</div>
             )}
 
             <button
@@ -137,7 +140,7 @@ export default function ContactPage() {
               className={styles.submitBtn}
               disabled={status === 'submitting'}
             >
-              {status === 'submitting' ? '发送中...' : '发送 / Envoyer'}
+              {status === 'submitting' ? dict.contact.submitting[lang] : dict.contact.submit[lang]}
             </button>
           </form>
         </div>
@@ -150,7 +153,7 @@ export default function ContactPage() {
             rel="noopener noreferrer"
             className={styles.card}
           >
-            <div className={styles.cardLabel}>风光摄影 / Photo</div>
+            <div className={styles.cardLabel}>{dict.contact.cardPhotoLabel[lang]}</div>
             <div className={styles.cardTitle}>Instagram ↗</div>
             <div className={styles.cardSub}>@wsh.photo</div>
           </a>
@@ -160,24 +163,24 @@ export default function ContactPage() {
             rel="noopener noreferrer"
             className={styles.card}
           >
-            <div className={styles.cardLabel}>代码 / Code</div>
+            <div className={styles.cardLabel}>{dict.contact.cardCodeLabel[lang]}</div>
             <div className={styles.cardTitle}>GitHub ↗</div>
             <div className={styles.cardSub}>/Paneed</div>
           </a>
           <a href={`mailto:${EMAIL}`} className={styles.card}>
-            <div className={styles.cardLabel}>邮件 / Email</div>
+            <div className={styles.cardLabel}>{dict.contact.cardEmailLabel[lang]}</div>
             <div className={styles.cardTitle}>Email ↗</div>
             <div className={styles.cardSubEmail}>{EMAIL}</div>
           </a>
           <div className={`${styles.card} ${styles.cardStatic}`}>
-            <div className={styles.cardLabel}>状态 / Statut</div>
-            <div className={styles.cardStatus}>● 可接单</div>
-            <div className={styles.cardSub}>通常 24h 内回复 · Réponse sous 24h</div>
+            <div className={styles.cardLabel}>{dict.contact.cardStatusLabel[lang]}</div>
+            <div className={styles.cardStatus}>{dict.contact.cardStatus[lang]}</div>
+            <div className={styles.cardSub}>{dict.contact.cardReply[lang]}</div>
           </div>
         </div>
 
         <div className={styles.bottomBar}>
-          <span>巴黎 · Paris · France · GMT+1</span>
+          <span>{dict.contact.location[lang]}</span>
           <span>© 2026 王世洪</span>
         </div>
       </div>

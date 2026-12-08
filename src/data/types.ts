@@ -1,20 +1,22 @@
+import type { Tri } from '@/i18n/dict';
+
 export interface Project {
   /** URL-friendly slug for /projects/[slug] routing */
   slug: string;
   /** Title (may include bilingual, e.g. "夜行 · Nightwalk") */
   t: string;
-  /** Subtitle / short description */
-  sub: string;
+  /** Subtitle / short description, per language */
+  sub: Tri;
   /** Category key: 'photo' | 'dev' | 'film' */
   cat: 'photo' | 'dev' | 'film';
-  /** Display label for category (bilingual) */
+  /** Display label for category (language-neutral design tag, e.g. "Web App · Dev") */
   catLabel: string;
   /** Year string, e.g. "2025" */
   year: string;
-  /** Role description */
-  role: string;
-  /** Client name */
-  client: string;
+  /** Role description, per language */
+  role: Tri;
+  /** Client name, per language (proper names may be identical across languages) */
+  client: Tri;
   /** Solid fill color for hover backgrounds */
   fill: string;
   /** CSS gradient string for preview panels */

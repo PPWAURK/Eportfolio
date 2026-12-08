@@ -10,6 +10,7 @@ services:
       - NODE_ENV=production
       - BREVO_API_KEY=${BREVO_API_KEY:-}
       - CONTACT_TO=${CONTACT_TO:-wangshihong2333@gmail.com}
+      - PHOTO_ADMIN_PASSWORD=${PHOTO_ADMIN_PASSWORD:-}
     restart: unless-stopped
 
   nginx:

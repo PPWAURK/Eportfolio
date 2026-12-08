@@ -4,12 +4,20 @@ export const projects: Project[] = [
   {
     slug: 'sengager-video-essay',
     t: 'S\'engager — 青年在危机中的参与',
-    sub: '视听读书笔记 · Fiche de lecture vidéo',
+    sub: {
+      zh: '视听读书笔记',
+      en: 'Video Essay · Book Notes',
+      fr: 'Fiche de lecture vidéo',
+    },
     cat: 'film',
     catLabel: 'Video Essay · Film',
     year: '2025',
-    role: '导演 / 剪辑 / 旁白',
-    client: '个人项目',
+    role: {
+      zh: '导演 / 剪辑 / 旁白',
+      en: 'Director / Editing / Narration',
+      fr: 'Réalisation / Montage / Narration',
+    },
+    client: { zh: '个人项目', en: 'Personal project', fr: 'Projet personnel' },
     fill: '#8b5e3c',
     g: 'linear-gradient(140deg,#a67c52,#4a3520)',
     desc: [
@@ -26,12 +34,20 @@ export const projects: Project[] = [
   {
     slug: 'zhao-family',
     t: "ZHAO's Family",
-    sub: '餐厅内部运营平台 · Plateforme de gestion restauration',
+    sub: {
+      zh: '餐厅内部运营平台',
+      en: 'Restaurant operations platform',
+      fr: 'Plateforme de gestion restauration',
+    },
     cat: 'dev',
     catLabel: 'Web App · Dev',
     year: '2025',
-    role: '全栈开发 / 架构设计',
-    client: 'ZHAO',
+    role: {
+      zh: '全栈开发 / 架构设计',
+      en: 'Full-stack dev / Architecture',
+      fr: 'Dév full-stack / Architecture',
+    },
+    client: { zh: 'ZHAO', en: 'ZHAO', fr: 'ZHAO' },
     fill: '#cc0000',
     g: 'linear-gradient(140deg,#cc0000,#4a0000)',
     desc: [
@@ -51,12 +67,16 @@ export const projects: Project[] = [
   {
     slug: 'meimoire',
     t: 'Meimoire',
-    sub: '个人信息管理 macOS 应用 · App de coffre-fort personnel',
+    sub: {
+      zh: '个人信息管理 macOS 应用',
+      en: 'Personal vault app for macOS',
+      fr: 'App de coffre-fort personnel',
+    },
     cat: 'dev',
     catLabel: 'macOS App · Dev',
     year: '2025',
-    role: '独立开发',
-    client: '个人项目',
+    role: { zh: '独立开发', en: 'Solo developer', fr: 'Développeur solo' },
+    client: { zh: '个人项目', en: 'Personal project', fr: 'Projet personnel' },
     fill: '#3a6b8a',
     g: 'linear-gradient(140deg,#4a8aaa,#1a2a3a)',
     desc: [
@@ -75,12 +95,20 @@ export const projects: Project[] = [
   {
     slug: 'ecoception',
     t: 'EcoCeption',
-    sub: '环保游戏化移动应用 · App de recyclage gamifié',
+    sub: {
+      zh: '环保游戏化移动应用',
+      en: 'Gamified recycling mobile app',
+      fr: 'App de recyclage gamifié',
+    },
     cat: 'dev',
     catLabel: 'Mobile App · Dev',
     year: '2025',
-    role: '前端 / 全栈开发',
-    client: 'SAE S5.01 — Green Nation',
+    role: { zh: '前端 / 全栈开发', en: 'Frontend / Full-stack', fr: 'Frontend / Full-stack' },
+    client: {
+      zh: 'SAE S5.01 — Green Nation',
+      en: 'SAE S5.01 — Green Nation',
+      fr: 'SAE S5.01 — Green Nation',
+    },
     fill: '#00a86b',
     g: 'linear-gradient(140deg,#00DB83,#0CD8A9)',
     desc: [
@@ -101,12 +129,16 @@ export const projects: Project[] = [
   {
     slug: 'asfc',
     t: 'ASFC — Association de Fatigue Chronique',
-    sub: '慢性疲劳综合征协会网站 · Site d\'association',
+    sub: {
+      zh: '慢性疲劳综合征协会网站',
+      en: 'Chronic fatigue association website',
+      fr: "Site d'association",
+    },
     cat: 'dev',
     catLabel: 'Web · Dev',
     year: '2024',
-    role: '前端 / 全栈开发',
-    client: 'ASFC',
+    role: { zh: '前端 / 全栈开发', en: 'Frontend / Full-stack', fr: 'Frontend / Full-stack' },
+    client: { zh: 'ASFC', en: 'ASFC', fr: 'ASFC' },
     fill: '#2a6b9a',
     g: 'linear-gradient(140deg,#3a8aba,#1a2a4a)',
     desc: [

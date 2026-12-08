@@ -3,12 +3,19 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import ScrambleText from '@/components/ScrambleText';
-import Marquee from '@/components/Marquee';
+import ScrollVelocity from '@/components/ScrollVelocity';
 import MagneticWrapper from '@/components/MagneticWrapper';
+import CircularText from '@/components/CircularText';
+import StarBorder from '@/components/StarBorder';
+import ProjectCover from '@/components/ProjectCover';
+import HeroRoom from '@/components/HeroRoom';
 import { projects } from '@/data/projects';
+import { useLang } from '@/i18n/context';
+import { dict } from '@/i18n/dict';
 import styles from './page.module.css';
 
 export default function Home() {
+  const { lang } = useLang();
   const [hoveredProject, setHoveredProject] = useState(0);
   const featured = projects.slice(0, 5);
   const active = projects[hoveredProject];
@@ -17,70 +24,61 @@ export default function Home() {
     <>
       {/* Hero */}
       <div className={styles.hero}>
+        <div className={styles.heroText}>
         <div className={styles.heroTag}>
-          全栈开发 × 风光摄影 — Développeur &amp; Photographe · Paris 巴黎
+          {dict.home.heroTag[lang]}
         </div>
         <h1 className={styles.heroTitle}>
           <ScrambleText text="CODE" />
         </h1>
         <h1 className={styles.heroTitleRow}>
           <ScrambleText text="PHOTO" />
-          <span className={styles.badge}>★ OPEN ★ 2026 ★</span>
+          <CircularText text="OPEN ★ 2026 ★ PARIS ★ " />
         </h1>
         <div className={styles.heroDesc}>
-          <p className={styles.descZh}>
-            全栈开发者，巴黎西岱大学（Université Paris Cité）计算机 BUT 毕业，现 M1 网络安全工程师（alternance）。用代码构建应用，也用镜头记录山川的光与地貌。可接开发与风光摄影合作。
-          </p>
-          <p className={styles.descFr}>
-            Développeur full-stack à Paris — diplômé d&apos;un BUT Informatique de l&apos;Université Paris Cité, en M1 Cybersécurité en alternance. Je construis des applications et photographie les paysages — ouvert aux collaborations.
-          </p>
+          <p className={styles.descZh}>{dict.home.bio[lang]}</p>
         </div>
         <div className={styles.heroCta}>
           <MagneticWrapper>
-            <Link href="/projects" className={styles.ctaPrimary}>
-              查看项目 →
-            </Link>
+            <StarBorder>
+              <Link href="/projects" className={styles.ctaPrimary}>
+                {dict.home.ctaProjects[lang]}
+              </Link>
+            </StarBorder>
           </MagneticWrapper>
           <MagneticWrapper>
             <Link href="/cv.pdf" className={styles.ctaSecondary}>
-              下载履历 ↓
+              {dict.home.ctaCv[lang]}
             </Link>
           </MagneticWrapper>
         </div>
+        </div>
+        <div className={styles.heroRoom}>
+          <HeroRoom />
+        </div>
       </div>
 
-      {/* Marquee */}
-      <Marquee />
+      {/* Scroll-velocity marquee */}
+      <ScrollVelocity />
 
       {/* Featured Projects */}
       <div className={styles.featured}>
         <div className={styles.featuredHeader}>
           <div>
             <div className={styles.featuredLabel}>
-              精选项目 · Travaux sélectionnés
+              {dict.home.featuredLabel[lang]}
             </div>
-            <div className={styles.featuredTitle}>最近在做的</div>
+            <div className={styles.featuredTitle}>{dict.home.featuredTitle[lang]}</div>
           </div>
           <Link href="/projects" className={styles.featuredAll}>
-            全部项目 →
+            {dict.home.featuredAll[lang]}
           </Link>
         </div>
         <div className={styles.featuredGrid}>
           {/* Preview panel */}
           <Link href={`/projects/${active.slug}`} className={styles.previewWrap}>
-            <div
-              className={styles.preview}
-              style={{ background: active.g }}
-            >
-              <div className={styles.previewYear}>{active.year}</div>
-              {active.images?.[0] ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={active.images[0]} alt={active.t} className={styles.previewImg} />
-              ) : active.video ? (
-                <div className={styles.previewPlaceholder}>▶ FILM</div>
-              ) : (
-                <div className={styles.previewPlaceholder}>{active.t}</div>
-              )}
+            <div className={styles.preview}>
+              <ProjectCover project={active} />
             </div>
             <div className={styles.previewMeta}>
               <div className={styles.previewTitle}>{active.t}</div>
@@ -116,15 +114,10 @@ export default function Home() {
 
       {/* About teaser */}
       <div className={styles.aboutTeaser}>
-        <div className={styles.aboutLabel}>关于 · À propos</div>
-        <p className={styles.aboutText}>
-          我相信好照片和好代码都来自同一种注意力 —— 对光、节奏与细节的执着。
-          <span className={styles.aboutTextDim}>
-            {' '}Je crois que les bonnes photos et le bon code naissent de la même attention.
-          </span>
-        </p>
+        <div className={styles.aboutLabel}>{dict.home.aboutLabel[lang]}</div>
+        <p className={styles.aboutText}>{dict.home.aboutText[lang]}</p>
         <Link href="/about" className={styles.aboutLink}>
-          了解更多 →
+          {dict.home.aboutLink[lang]}
         </Link>
       </div>
     </>

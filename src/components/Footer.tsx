@@ -1,9 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { useLang } from '@/i18n/context';
+import { dict } from '@/i18n/dict';
 import styles from './Footer.module.css';
 
 export default function Footer() {
+  const { lang } = useLang();
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -13,10 +17,10 @@ export default function Footer() {
       <div className={styles.top}>
         <div>
           <div className={styles.ctaLabel}>
-            有项目想聊聊? · On en parle?
+            {dict.footer.ctaLabel[lang]}
           </div>
           <Link href="/contact" className={styles.ctaTitle}>
-            勾搭一下 ↗
+            {dict.footer.ctaTitle[lang]}
           </Link>
         </div>
         <div className={styles.social}>
@@ -39,9 +43,9 @@ export default function Footer() {
         </div>
       </div>
       <div className={styles.bottom}>
-        <span>© 2026 王世洪 · Tous droits réservés</span>
+        <span>{dict.footer.rights[lang]}</span>
         <button onClick={scrollToTop} className={styles.backToTop}>
-          ↑ 回到顶部
+          {dict.footer.backToTop[lang]}
         </button>
       </div>
     </footer>

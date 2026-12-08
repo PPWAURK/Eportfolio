@@ -9,6 +9,8 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import Preloader from "@/components/Preloader";
 import WipeTransition from "@/components/WipeTransition";
+import ClickSpark from "@/components/ClickSpark";
+import { LanguageProvider } from "@/i18n/context";
 import "@/styles/globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -64,11 +66,14 @@ export default function RootLayout({
       className={`${bricolage.variable} ${notoSansSC.variable} ${spaceGrotesk.variable} ${spaceMono.variable}`}
     >
       <body>
-        <Nav />
-        <WipeTransition />
-        <main style={{ paddingTop: 64 }}>{children}</main>
-        <Footer />
-        <Preloader />
+        <LanguageProvider>
+          <Nav />
+          <WipeTransition />
+          <main style={{ paddingTop: 64 }}>{children}</main>
+          <Footer />
+          <Preloader />
+          <ClickSpark />
+        </LanguageProvider>
       </body>
     </html>
   );

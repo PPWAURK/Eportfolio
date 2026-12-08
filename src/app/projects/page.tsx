@@ -1,30 +1,41 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import ScrambleText from '@/components/ScrambleText';
+import FlowingMenu from '@/components/FlowingMenu';
 import { projects } from '@/data/projects';
+import { useLang } from '@/i18n/context';
+import { dict } from '@/i18n/dict';
 import styles from './page.module.css';
 
 type FilterKey = 'all' | 'photo' | 'dev' | 'film';
 
-const FILTERS: { key: FilterKey; label: string }[] = [
-  { key: 'all', label: '全部 / Tout' },
-  { key: 'photo', label: '摄影 / Photo' },
-  { key: 'dev', label: '开发 / Dev' },
-  { key: 'film', label: '影像 / Film' },
+const FILTERS: { key: FilterKey; dictKey: 'filterAll' | 'filterPhoto' | 'filterDev' | 'filterFilm' }[] = [
+  { key: 'all', dictKey: 'filterAll' },
+  { key: 'photo', dictKey: 'filterPhoto' },
+  { key: 'dev', dictKey: 'filterDev' },
+  { key: 'film', dictKey: 'filterFilm' },
 ];
 
 export default function ProjectsPage() {
+  const { lang } = useLang();
   const [filter, setFilter] = useState<FilterKey>('all');
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
 
   const filtered = filter === 'all' ? projects : projects.filter((p) => p.cat === filter);
+
+  const menuItems = filtered.map((p, i) => ({
+    link: `/projects/${p.slug}`,
+    idx: String(i + 1).padStart(2, '0'),
+    title: p.t,
+    meta: p.catLabel,
+    year: p.year,
+    color: p.fill,
+  }));
 
   return (
     <>
       <div className={styles.header}>
-        <div className={styles.label}>作品 · Travaux · Selected Work</div>
+        <div className={styles.label}>{dict.projects.label[lang]}</div>
         <h1 className={styles.title}>
           <ScrambleText text="PROJETS" />
         </h1>
@@ -36,68 +47,16 @@ export default function ProjectsPage() {
                 className={`${styles.chip} ${filter === f.key ? styles.chipActive : ''}`}
                 onClick={() => setFilter(f.key)}
               >
-                {f.label}
+                {dict.projects[f.dictKey][lang]}
               </button>
             ))}
           </div>
           <div className={styles.count}>
-            {String(filtered.length).padStart(2, '0')} 个项目
+            {String(filtered.length).padStart(2, '0')} {dict.projects.count[lang]}
           </div>
         </div>
       </div>
-      <div className={styles.list}>
-        {filtered.map((p, i) => {
-          const isHovered = hoveredIdx === i;
-          return (
-            <Link
-              key={p.slug}
-              href={`/projects/${p.slug}`}
-              className={styles.row}
-              style={{
-                background: isHovered ? p.fill : '',
-                color: isHovered ? '#fff' : '',
-                borderTop: '2px solid var(--ink)',
-                borderBottom: i === filtered.length - 1 ? '2px solid var(--ink)' : undefined,
-              }}
-              onMouseEnter={() => setHoveredIdx(i)}
-              onMouseLeave={() => setHoveredIdx(null)}
-            >
-              <span
-                className={styles.idx}
-                style={{ color: isHovered ? 'rgba(255,255,255,.7)' : 'var(--accent)' }}
-              >
-                {String(i + 1).padStart(2, '0')}
-              </span>
-              <div className={styles.rowContent}>
-                <div className={styles.rowTitle}>{p.t}</div>
-                <div
-                  className={styles.rowSub}
-                  style={{ color: isHovered ? 'rgba(255,255,255,.8)' : '#8a7f6c' }}
-                >
-                  {p.sub}
-                </div>
-              </div>
-              <div className={styles.rowMeta}>
-                {p.tags.map((t) => (
-                  <span key={t} className={styles.tag}>
-                    {t}
-                  </span>
-                ))}
-              </div>
-              <div className={styles.rowYear}>{p.year}</div>
-              <span
-                className={styles.arrow}
-                style={{
-                  opacity: isHovered ? 1 : 0,
-                  transform: isHovered ? 'translateX(0)' : 'translateX(-8px)',
-                }}
-              >
-                ↗
-              </span>
-            </Link>
-          );
-        })}
-      </div>
+      <FlowingMenu items={menuItems} />
     </>
   );
 }

@@ -1,20 +1,28 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { useLang } from '@/i18n/context';
+import { dict } from '@/i18n/dict';
 import styles from './Preloader.module.css';
 
-function shouldShowPreloader(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (sessionStorage.getItem('pf.booted')) return false;
-  sessionStorage.setItem('pf.booted', '1');
-  return true;
-}
-
 export default function Preloader() {
-  const [visible, setVisible] = useState(shouldShowPreloader);
+  const { lang } = useLang();
+  // Always start hidden so server and client render the same initial HTML.
+  // The decision to show is made after mount (below), avoiding hydration mismatch.
+  const [visible, setVisible] = useState(false);
   const [count, setCount] = useState(0);
   const [done, setDone] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Show the preloader only once per session, decided client-side after hydration.
+  useEffect(() => {
+    // Deciding visibility after mount is intentional and SSR-safe: the cover is
+    // shown at most once per session, chosen client-side after hydration.
+    if (sessionStorage.getItem('pf.booted')) return;
+    sessionStorage.setItem('pf.booted', '1');
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setVisible(true);
+  }, []);
 
   const finish = useCallback(() => {
     if (done) return;
@@ -33,7 +41,7 @@ export default function Preloader() {
         n = 100;
         if (intervalRef.current) clearInterval(intervalRef.current);
         setCount(n);
-        setTimeout(finish, 260);
+        // Do NOT auto-enter: the cover stays until the user clicks / presses a key.
         return;
       }
       setCount(n);
@@ -42,6 +50,14 @@ export default function Preloader() {
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
+  }, [visible, done]);
+
+  // Enter the site on any key press while the cover is showing.
+  useEffect(() => {
+    if (!visible || done) return;
+    const onKey = () => finish();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [visible, done, finish]);
 
   if (!visible) return null;
@@ -53,10 +69,10 @@ export default function Preloader() {
     >
       <div className={styles.name}>王世洪</div>
       <div className={styles.subtitle}>
-        <span className={styles.label}>Développeur full-stack · Paris</span>
+        <span className={styles.label}>{dict.preloader.subtitle[lang]}</span>
         <span className={styles.counter}>{String(count).padStart(3, '0')}</span>
       </div>
-      <span className={styles.skip}>点击跳过 · Cliquez pour passer</span>
+      <span className={styles.skip}>{dict.preloader.enter[lang]}</span>
     </div>
   );
 }
