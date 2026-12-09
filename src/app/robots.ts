@@ -5,8 +5,8 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/api/', '/_next/'],
+      disallow: ['/api/', '/_next/', '/manage/'],
     },
-    sitemap: 'https://your-domain.com/sitemap.xml',
+    sitemap: 'https://shihongwang.fr.eu.org/sitemap.xml',
   };
 }

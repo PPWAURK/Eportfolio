@@ -2,7 +2,6 @@
 
 import ScrambleText from '@/components/ScrambleText';
 import Marquee from '@/components/Marquee';
-import WorkspaceSection from '@/components/WorkspaceSection';
 import { useLang } from '@/i18n/context';
 import { dict } from '@/i18n/dict';
 import styles from './page.module.css';
@@ -70,7 +69,6 @@ export default function AboutPage() {
         </div>
       </div>
 
-      <WorkspaceSection />
 
       {/* Skills marquee */}
       <div className={styles.skillsMarquee}>

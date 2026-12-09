@@ -14,14 +14,33 @@ export interface RoomHotspot {
   label: string;
 }
 
+/** Things the room reports back to the page around it. */
+export type RoomEvent =
+  | { type: 'toggleNight' }
+  | { type: 'background' } // a click on nothing in particular while a section is open
+  | { type: 'exitTour' }
+  | { type: 'toys'; found: number; total: number; complete: boolean; fresh: boolean }
+  | { type: 'secret' }
+  | { type: 'game'; score: number; time: number; best: number; over: boolean };
+
 interface RoomSceneProps {
-  /** Labels pinned to objects in the room; clicking one flies the camera in, then calls onHotspot. */
+  /** Labels pinned to objects in the room. */
   hotspots?: RoomHotspot[];
   onHotspot?: (key: RoomHotspotKey) => void;
-  /** Desk raised to standing height. */
-  standing: boolean;
+  /** Section whose object the camera parks at; null = free exploration. */
+  focus?: RoomHotspotKey | null;
+  /** Where the content panel covers the stage, so the camera can frame the object beside it. */
+  panel?: 'none' | 'side' | 'bottom';
+  /** Guided-tour stop (1-based); null or 0 = not touring. */
+  tourStop?: number | null;
+  /** Game round on the main screen: 0 = off, any other number starts that round. */
+  game?: number;
+  /** Direction from an on-screen d-pad, each axis -1..1. */
+  gameInput?: { current: { x: number; y: number } };
   /** Night ambience: room lights down, screens and RGB take over. */
   night: boolean;
+  onReady?: () => void;
+  onEvent?: (event: RoomEvent) => void;
 }
 
 const SIT_HEIGHT = 0.74;
@@ -30,7 +49,7 @@ const BASE_AZIMUTH = -0.78;
 /** Long lens from far away: reads as an isometric diorama. */
 const CAMERA_DISTANCE = 8.6;
 /** World-space window (metres) the camera must always show, so the whole room fits any stage shape. */
-const FRAME_HEIGHT = 4.0;
+const FRAME_HEIGHT = 3.4;
 const FRAME_WIDTH = 4.1;
 
 /** Labels that open to the left of their dot, so neighbours do not overlap. */
@@ -39,7 +58,8 @@ const LABEL_ON_LEFT: Partial<Record<RoomHotspotKey, boolean>> = { cv: true, cont
 type V3 = [number, number, number];
 type Pt = [number, number];
 type StdExtra = THREE.MeshStandardMaterialParameters & { /** Use the colour as given, without the clay lift. */ raw?: boolean };
-type ClickAction = 'pc' | 'led' | 'screen';
+type ClickAction =
+  | 'pc' | 'led' | 'screen' | 'desk' | 'chair' | 'fan' | 'switch' | 'clock' | 'diner' | 'phones' | 'keyboard' | 'toy';
 
 interface ToyOptions {
   color: string;
@@ -509,17 +529,27 @@ const dinerSignTexture = () => paint(128, 64, (c, w, h) => {
   c.fillText('DINER', w / 2, h / 2 + 2);
 });
 
-export default function RoomScene({ standing, night, hotspots, onHotspot }: RoomSceneProps) {
+export default function RoomScene({
+  night,
+  focus = null,
+  panel = 'none',
+  tourStop = null,
+  game = 0,
+  gameInput,
+  hotspots,
+  onHotspot,
+  onReady,
+  onEvent,
+}: RoomSceneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const stateRef = useRef({ standing, night });
+  const stateRef = useRef({ night, focus, panel, tourStop, game });
   const labelRefs = useRef<Partial<Record<RoomHotspotKey, HTMLButtonElement | null>>>({});
-  const onHotspotRef = useRef(onHotspot);
-  const flyRef = useRef<((key: RoomHotspotKey) => void) | null>(null);
+  const callbacksRef = useRef({ onReady, onEvent, gameInput });
 
   useEffect(() => {
-    stateRef.current = { standing, night };
-    onHotspotRef.current = onHotspot;
-  }, [standing, night, onHotspot]);
+    stateRef.current = { night, focus, panel, tourStop, game };
+    callbacksRef.current = { onReady, onEvent, gameInput };
+  }, [night, focus, panel, tourStop, game, onReady, onEvent, gameInput]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -557,14 +587,14 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.enablePan = false;
-    controls.enableZoom = false; // never hijack page scroll
+    controls.enableZoom = lowPower; // pinch on touch; on desktop the wheel drives the guided tour
+    controls.minDistance = 3.2;
+    controls.maxDistance = 11;
     // keep the camera on the open side of the room so the walls are never seen from behind
     controls.minAzimuthAngle = -1.38;
     controls.maxAzimuthAngle = 0.18;
     controls.minPolarAngle = 0.45;
     controls.maxPolarAngle = 1.48;
-    // OrbitControls sets touch-action:none; keep vertical page scrolling on touch.
-    renderer.domElement.style.touchAction = 'pan-y';
 
     let interacting = false;
     let lastInteraction = -Infinity;
@@ -746,6 +776,7 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
 
     const clockCanvas = makeCanvas(320, 128);
     const clockMap = toTexture(clockCanvas);
+    let clock12 = false;
     const drawClock = (now: Date) => {
       const c = clockCanvas.getContext('2d')!;
       c.fillStyle = '#050506';
@@ -754,7 +785,7 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
       c.font = '700 96px "Helvetica Neue", Arial, sans-serif';
       c.textBaseline = 'middle';
       c.textAlign = 'right';
-      c.fillText(String(now.getHours()).padStart(2, '0'), 146, 68);
+      c.fillText(String(clock12 ? ((now.getHours() + 11) % 12) + 1 : now.getHours()).padStart(2, '0'), 146, 68);
       c.textAlign = 'left';
       c.fillText(String(now.getMinutes()).padStart(2, '0'), 174, 68);
       if (now.getSeconds() % 2 === 0) { // colon blinks once a second
@@ -842,6 +873,8 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
     label.rotation.x = -Math.PI / 2;
 
     // compact 75% keyboard
+    const keySlots: V3[] = [];
+    let keyMesh: THREE.InstancedMesh | null = null;
     const keyboard = group(desk, -0.26, 0.005, 0.16);
     keyboard.rotation.y = 0.08;
     box(0.326, 0.003, 0.122, rgbMat, keyboard, 0, 0.001, 0, false); // underglow
@@ -859,6 +892,7 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
           dummy.position.set((column - (columns - 1) / 2) * pitch, 0.022, (row - (rows - 1) / 2) * pitch);
           dummy.updateMatrix();
           keys.setMatrixAt(index, dummy.matrix);
+          keySlots.push([dummy.position.x, dummy.position.y, dummy.position.z]);
           const accent = (row === 0 && column === 0) || (row === 2 && column === columns - 1);
           keys.setColorAt(index, new THREE.Color(accent ? tones[4] : random() < 0.18 ? tones[3] : tones[row % 3]));
           index++;
@@ -867,6 +901,7 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
       keys.count = index;
       keys.castShadow = true;
       keyboard.add(keys);
+      keyMesh = keys;
       rbox(6 * pitch - 0.003, 0.008, 0.0168, 0.002, std('#55555d', 0.55), keyboard, 2.5 * pitch - (columns - 1) / 2 * pitch + 4 * pitch, 0.022, 2 * pitch);
     }
     // mouse
@@ -1162,6 +1197,7 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
     /* ----- designer toys along the shelf top ----- */
     const toyEye = std('#2a2730', 0.5, 0, { raw: true });
     const toyWhite = std('#fbfaf6', 0.8);
+    const toyFigures: THREE.Object3D[] = [];
     function toy(z: number, options: ToyOptions) {
       const { color, x = -0.07, scale = 1, ears = 'none', outfit, belly, accent = '#ff8fa3', turn = 0 } = options;
       const figure = group(shelf, x, SH_H, z);
@@ -1199,6 +1235,7 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
         });
       }
       ball(0.004, toyEye, figure, 0, 0.094, 0.041); // nose
+      toyFigures.push(figure);
       return figure;
     }
     function bananaBuddy(z: number, scale = 1) { // tall yellow capsule monster
@@ -1217,6 +1254,7 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
       });
       const smile = mesh(new THREE.TorusGeometry(0.01, 0.0025, 6, 12, Math.PI), toyEye, figure, 0, 0.082, 0.029);
       smile.rotation.z = Math.PI;
+      toyFigures.push(figure);
       return figure;
     }
     function blindBox(z: number, outfit: string, hair: string, scale = 1) { // big-head vinyl figure in an outfit
@@ -1236,6 +1274,7 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
       hairCap.rotation.x = -0.45; // tipped back so the face stays clear
       hairCap.scale.set(1.05, 1, 1);
       ball(0.012, std(hair, 0.6), figure, 0, 0.15, 0);
+      toyFigures.push(figure);
       return figure;
     }
     const toyStart = -SH_L / 2 + 0.52;
@@ -1344,43 +1383,338 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
     const ledLight2 = new THREE.PointLight('#ff2b20', 0, 1.8, 2);
     add(ledLight2, scene, WALL_X - 0.2, 0.12, 1.2);
 
-    /* ================= click targets: case RGB, LED strip, main screen ================= */
+    /* ================= click targets ================= */
     const clickTargets: THREE.Object3D[] = [];
     const hitMat = new THREE.MeshBasicMaterial({ visible: false });
-    const hitBox = (name: ClickAction, w: number, h: number, d: number, parent: THREE.Object3D, x: number, y: number, z: number) => {
+    const hitBox = (
+      name: ClickAction,
+      w: number,
+      h: number,
+      d: number,
+      parent: THREE.Object3D,
+      x: number,
+      y: number,
+      z: number,
+      index = 0,
+    ) => {
       const target = mesh(new THREE.BoxGeometry(w, h, d), hitMat, parent, x, y, z, false);
       target.userData.action = name;
+      target.userData.index = index;
       clickTargets.push(target);
     };
-    hitBox('pc', CASE_W + 0.02, CASE_H + 0.02, CASE_D + 0.02, pc, 0, CASE_H / 2, 0);
+    hitBox('pc', CASE_W + 0.02, CASE_H, CASE_D + 0.02, pc, 0, CASE_H / 2, 0);
+    hitBox('diner', 0.22, 0.17, 0.22, diner, 0, 0.085, 0);
     hitBox('screen', 0.67, 0.4, 0.06, mainScreen, 0, 0, 0);
     hitBox('led', 0.1, 0.08, SH_L, scene, shelfFrontX, 0.04, shelf.position.z);
     hitBox('led', 0.1, 0.08, 0.7, scene, WALL_X - 0.04, 0.04, 1.15);
+    hitBox('desk', 0.2, 0.08, 0.08, desk, 0.5, -0.045, DESK_D / 2 - 0.02);
+    hitBox('chair', 0.52, 0.95, 0.5, chair, 0, 0.62, 0.06);
+    hitBox('fan', 0.28, 0.36, 0.18, deskFan, 0, 0.18, 0);
+    hitBox('switch', 0.14, 0.14, 0.05, scene, -1.12, 1.25, WALL_Z + 0.01);
+    hitBox('switch', 0.05, 0.14, 0.14, scene, WALL_X - 0.01, 0.32, 1.12);
+    hitBox('clock', 0.17, 0.08, 0.06, clock, 0, 0.031, 0);
+    hitBox('phones', 0.2, 0.3, 0.12, phones, 0, 0.15, 0);
+    hitBox('keyboard', 0.34, 0.04, 0.13, keyboard, 0, 0.02, 0);
+    toyFigures.forEach((figure, index) => hitBox('toy', 0.09, 0.2, 0.09, figure, 0, 0.09, 0, index));
 
     /* ================= state ================= */
+    const emit = (event: RoomEvent) => callbacksRef.current.onEvent?.(event);
+    const stored = (key: string) => {
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    };
+    const store = (key: string, value: string) => {
+      try {
+        window.localStorage.setItem(key, value);
+      } catch {
+        /* private mode: progress simply is not kept */
+      }
+    };
+
     const RGB_MODES: (string | null)[] = ['#c9a0ff', '#22d3ff', '#ffe3bf', null]; // lilac, cyber blue, warm white, off
     let rgbIndex = 0;
     let ledBreathing = false;
     const rgbTarget = new THREE.Color(RGB_MODES[0]!);
     let rgbPower = 1;
     let rgbPowerTarget = 1;
-    const actions: Record<ClickAction, () => void> = {
+    let standingNow = false;
+    let fanOn = true;
+    let fanSpeed = 14;
+    let chairSpin = 0;
+    let party = 0; // seconds of light show left
+    let dinerGlow = 0;
+
+    // Small one-shot motions: a hop with a spin, or a wobble.
+    const motions: {
+      object: THREE.Object3D;
+      baseY: number;
+      baseRot: number;
+      axis: 'y' | 'z';
+      kind: 'hop' | 'wobble';
+      t: number;
+      delay: number;
+    }[] = [];
+    const move = (object: THREE.Object3D, kind: 'hop' | 'wobble', axis: 'y' | 'z' = 'y', delay = 0) => {
+      if (motions.some((motion) => motion.object === object)) return;
+      motions.push({ object, baseY: object.position.y, baseRot: object.rotation[axis], axis, kind, t: 0, delay });
+    };
+
+    // Collectible toys: tap each one once.
+    const found = new Set<number>();
+    try {
+      (JSON.parse(stored('pf.toys') ?? '[]') as number[]).forEach((index) => {
+        if (Number.isInteger(index) && index >= 0 && index < toyFigures.length) found.add(index);
+      });
+    } catch {
+      /* unreadable progress: start over */
+    }
+    const unlockRainbow = () => {
+      if (!RGB_MODES.includes('rainbow')) RGB_MODES.splice(3, 0, 'rainbow');
+    };
+    if (found.size === toyFigures.length) unlockRainbow();
+    const reportToys = (fresh: boolean) =>
+      emit({ type: 'toys', found: found.size, total: toyFigures.length, complete: found.size === toyFigures.length, fresh });
+
+    // Keys dip when pressed (clicked, or typed on the real keyboard).
+    const keyPresses = new Map<number, number>();
+    const keyDummy = new THREE.Object3D();
+    const pressKey = (index: number) => {
+      if (keySlots.length) keyPresses.set(((index % keySlots.length) + keySlots.length) % keySlots.length, 0);
+    };
+
+    const actions: Record<ClickAction, (index: number) => void> = {
       pc() {
         rgbIndex = (rgbIndex + 1) % RGB_MODES.length;
         const color = RGB_MODES[rgbIndex];
-        if (color) rgbTarget.set(color);
+        if (color && color !== 'rainbow') rgbTarget.set(color);
         rgbPowerTarget = color ? 1 : 0;
       },
       led() {
         ledBreathing = !ledBreathing;
       },
       screen() {
+        if (gameRound) return;
         screenMode = screenMode === 'game' ? 'desktop' : 'game';
         drawMainScreen(performance.now() / 1000);
       },
+      desk() {
+        standingNow = !standingNow;
+      },
+      chair() {
+        chairSpin += Math.PI * 2;
+      },
+      fan() {
+        fanOn = !fanOn;
+      },
+      switch() {
+        emit({ type: 'toggleNight' });
+      },
+      clock() {
+        clock12 = !clock12;
+        drawClock(new Date());
+        if (stateRef.current.night) party = 4; // lights-off bonus: a short light show
+      },
+      diner() {
+        dinerGlow = dinerGlow > 0.5 ? 0 : 1;
+        move(diner, 'hop');
+      },
+      phones() {
+        move(phones, 'wobble', 'z');
+      },
+      keyboard() {
+        for (let i = 0; i < 4; i++) pressKey(Math.floor(Math.random() * keySlots.length));
+      },
+      toy(index) {
+        move(toyFigures[index], 'hop');
+        if (found.has(index)) return;
+        found.add(index);
+        store('pf.toys', JSON.stringify([...found]));
+        if (found.size === toyFigures.length) {
+          unlockRainbow();
+          rgbIndex = RGB_MODES.indexOf('rainbow');
+          rgbPowerTarget = 1;
+          toyFigures.forEach((figure, i) => move(figure, 'hop', 'y', i * 0.06));
+          party = 3;
+        }
+        reportToys(true);
+      },
+    };
+    const dinerLight = new THREE.PointLight('#ffd27a', 0, 0.9, 2);
+    add(dinerLight, diner, 0, 0.12, 0.08);
+
+    /* ================= mini game on the main screen ================= */
+    const gameAnchor = add(new THREE.Object3D(), mainScreen, 0, 0, 0.02);
+    const pressed = new Set<string>();
+    let gameRound = 0;
+    const play = {
+      over: false,
+      score: 0,
+      best: Number(stored('pf.best')) || 0,
+      time: 30,
+      x: GAME_W / 2,
+      y: GAME_H / 2,
+      hurt: 0,
+      stars: [] as { x: number; y: number }[],
+      slimes: [] as { x: number; y: number; vx: number; vy: number }[],
+      reported: '',
+    };
+    const spot = () => ({ x: 60 + Math.random() * (GAME_W - 120), y: 90 + Math.random() * (GAME_H - 170) });
+    const spawnSlime = () => {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 90 + Math.random() * 60;
+      let at = spot();
+      while (Math.hypot(at.x - play.x, at.y - play.y) < 160) at = spot();
+      play.slimes.push({ ...at, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed });
+    };
+    const startGame = (round: number) => {
+      gameRound = round;
+      Object.assign(play, { over: false, score: 0, time: 30, x: GAME_W / 2, y: GAME_H / 2, hurt: 0, reported: '' });
+      play.stars = Array.from({ length: 5 }, spot);
+      play.slimes = [];
+      for (let i = 0; i < 3; i++) spawnSlime();
+    };
+    const reportGame = () => {
+      const time = Math.max(0, Math.ceil(play.time));
+      const key = `${play.score}/${time}/${play.over}`;
+      if (key === play.reported) return;
+      play.reported = key;
+      emit({ type: 'game', score: play.score, time, best: play.best, over: play.over });
+    };
+    const stepGame = (dt: number, time: number) => {
+      if (!play.over) {
+        const pad = callbacksRef.current.gameInput?.current;
+        let dx = (pad?.x ?? 0) + (pressed.has('ArrowRight') || pressed.has('KeyD') ? 1 : 0) - (pressed.has('ArrowLeft') || pressed.has('KeyA') ? 1 : 0);
+        let dy = (pad?.y ?? 0) + (pressed.has('ArrowDown') || pressed.has('KeyS') ? 1 : 0) - (pressed.has('ArrowUp') || pressed.has('KeyW') ? 1 : 0);
+        const length = Math.hypot(dx, dy);
+        if (length > 1) {
+          dx /= length;
+          dy /= length;
+        }
+        play.x = THREE.MathUtils.clamp(play.x + dx * 230 * dt, 20, GAME_W - 20);
+        play.y = THREE.MathUtils.clamp(play.y + dy * 230 * dt, 84, GAME_H - 24);
+        play.hurt = Math.max(0, play.hurt - dt);
+        play.stars.forEach((star, i) => {
+          if (Math.hypot(star.x - play.x, star.y - play.y) > 26) return;
+          play.score += 1;
+          play.stars[i] = spot();
+          if (play.score % 5 === 0 && play.slimes.length < 8) spawnSlime();
+        });
+        play.slimes.forEach((slime) => {
+          slime.x += slime.vx * dt;
+          slime.y += slime.vy * dt;
+          if (slime.x < 20 || slime.x > GAME_W - 20) slime.vx *= -1;
+          if (slime.y < 84 || slime.y > GAME_H - 24) slime.vy *= -1;
+          slime.x = THREE.MathUtils.clamp(slime.x, 20, GAME_W - 20);
+          slime.y = THREE.MathUtils.clamp(slime.y, 84, GAME_H - 24);
+          if (!play.hurt && Math.hypot(slime.x - play.x, slime.y - play.y) < 26) {
+            play.hurt = 1.2;
+            play.time -= 3;
+          }
+        });
+        play.time -= dt;
+        if (play.time <= 0) {
+          play.over = true;
+          if (play.score > play.best) {
+            play.best = play.score;
+            store('pf.best', String(play.best));
+          }
+        }
+      }
+      reportGame();
+
+      const c = screenContext;
+      c.drawImage(gameBase, 0, 0);
+      c.fillStyle = 'rgba(8,12,34,0.38)';
+      c.fillRect(0, 0, GAME_W, GAME_H);
+      play.stars.forEach((star, i) => {
+        const r = 11 + Math.sin(time * 5 + i) * 2;
+        c.fillStyle = '#ffe14d';
+        c.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const angle = (k / 10) * Math.PI * 2 - Math.PI / 2;
+          const radius = k % 2 ? r * 0.45 : r;
+          c.lineTo(star.x + Math.cos(angle) * radius, star.y + Math.sin(angle) * radius);
+        }
+        c.closePath();
+        c.fill();
+      });
+      play.slimes.forEach((slime, i) => {
+        const squash = 1 + Math.sin(time * 6 + i) * 0.12;
+        c.fillStyle = '#9b6bff';
+        c.beginPath();
+        c.ellipse(slime.x, slime.y, 17 * squash, 14 / squash, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#ffffff';
+        c.fillRect(slime.x - 8, slime.y - 5, 5, 6);
+        c.fillRect(slime.x + 3, slime.y - 5, 5, 6);
+      });
+      if (!play.hurt || Math.floor(time * 12) % 2) {
+        c.fillStyle = 'rgba(0,0,0,0.3)';
+        c.beginPath();
+        c.ellipse(play.x, play.y + 16, 13, 5, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#ff5a3c';
+        c.fillRect(play.x - 9, play.y - 6, 18, 20);
+        c.fillStyle = '#ffd9b0';
+        c.beginPath();
+        c.arc(play.x, play.y - 14, 11, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = 'rgba(10,14,28,0.82)';
+      c.fillRect(0, 0, GAME_W, 64);
+      c.fillStyle = '#ffffff';
+      c.font = '700 34px "Helvetica Neue", Arial, sans-serif';
+      c.textBaseline = 'middle';
+      c.textAlign = 'left';
+      c.fillText(`★ ${play.score}`, 28, 34);
+      c.textAlign = 'right';
+      c.fillText(`${Math.max(0, Math.ceil(play.time))}s`, GAME_W - 28, 34);
+      c.textAlign = 'center';
+      c.fillStyle = '#ffe14d';
+      c.fillText(`BEST ${play.best}`, GAME_W / 2, 34);
+      if (play.over) {
+        c.fillStyle = 'rgba(8,12,34,0.7)';
+        c.fillRect(0, 64, GAME_W, GAME_H - 64);
+        c.fillStyle = '#ffffff';
+        c.font = '800 84px "Helvetica Neue", Arial, sans-serif';
+        c.fillText(`★ ${play.score}`, GAME_W / 2, GAME_H / 2 + 20);
+      }
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      screenMap.needsUpdate = true;
     };
 
-    /* ----- hotspots: anchors the HTML labels are pinned to ----- */
+    /* ----- real keyboard: game input, key animation, a typed secret ----- */
+    let typed = '';
+    const isTyping = (target: EventTarget | null) =>
+      target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (gameRound && /^(Arrow|Key[WASD]$)/.test(event.code)) {
+        pressed.add(event.code);
+        if (event.code.startsWith('Arrow')) event.preventDefault();
+      }
+      if (event.repeat) return;
+      let hash = 0;
+      for (const character of event.code) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+      pressKey(hash);
+      if (event.key.length === 1) {
+        typed = (typed + event.key.toLowerCase()).slice(-8);
+        if (typed.endsWith('wsh')) {
+          typed = '';
+          party = 3;
+          emit({ type: 'secret' });
+        }
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => pressed.delete(event.code);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+
+    /* ================= camera stations ================= */
     const anchors: Record<RoomHotspotKey, THREE.Object3D> = {
       projects: add(new THREE.Object3D(), mainScreen, -0.17, 0.1, 0.03), // main monitor (left side, so the label stays off the PC case)
       cv: add(new THREE.Object3D(), sideScreen, 0, 0.14, 0.03), // portrait monitor
@@ -1390,32 +1724,60 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
     };
     const anchorKeys = Object.keys(anchors) as RoomHotspotKey[];
     const anchorPosition = new THREE.Vector3();
-    let flight: { key: RoomHotspotKey; from: THREE.Vector3; distance: number; t: number } | null = null;
-    flyRef.current = (key) => {
-      if (flight) return;
-      if (reducedMotion) {
-        onHotspotRef.current?.(key);
-        return;
-      }
-      flight = {
-        key,
-        from: controls.target.clone(),
-        distance: camera.position.distanceTo(controls.target),
-        t: 0,
-      };
-      controls.enabled = false;
-      host.dataset.flying = 'true';
+
+    interface View {
+      anchor?: THREE.Object3D;
+      at?: V3;
+      /** distance, polar angle, azimuth */
+      from: V3;
+    }
+    const OVERVIEW: View = { at: [target.x, target.y, target.z], from: [CAMERA_DISTANCE, 1.02, BASE_AZIMUTH] };
+    const FOCUS_VIEWS: Record<RoomHotspotKey, View> = {
+      projects: { anchor: gameAnchor, from: [2.9, 1.36, -0.2] },
+      cv: { anchor: anchors.cv, from: [2.9, 1.36, 0.06] },
+      photos: { anchor: anchors.photos, from: [3.0, 1.22, -1.28] },
+      contact: { anchor: anchors.contact, from: [2.3, 0.98, -0.28] },
+      about: { anchor: anchors.about, from: [4.4, 1.2, -0.78] },
+    };
+    const TOUR_VIEWS: View[] = [
+      { at: [-0.25, 1.0, -0.4], from: [3.4, 1.22, -0.32] }, // desk and both screens
+      { at: [0.5, 1.02, -0.4], from: [2.3, 1.25, -0.55] }, // PC case
+      { at: [1.0, 1.0, 0.25], from: [3.2, 1.18, -1.15] }, // toy shelf
+      { at: [1.2, 1.5, 0.42], from: [2.7, 1.45, -1.3] }, // wall sketches
+    ];
+    const GAME_VIEW: View = { anchor: gameAnchor, from: [1.4, 1.5, 0] };
+    const goal = () => {
+      const state = stateRef.current;
+      if (state.game) return { key: 'game', view: GAME_VIEW };
+      if (state.focus) return { key: `focus:${state.focus}`, view: FOCUS_VIEWS[state.focus] };
+      if (state.tourStop && TOUR_VIEWS[state.tourStop - 1]) return { key: `tour:${state.tourStop}`, view: TOUR_VIEWS[state.tourStop - 1] };
+      return { key: 'overview', view: OVERVIEW };
+    };
+    const viewTarget = new THREE.Vector3();
+    const viewPosition = new THREE.Vector3();
+    const viewSpherical = new THREE.Spherical();
+    const resolve = (view: View) => {
+      if (view.anchor) view.anchor.getWorldPosition(viewTarget);
+      else viewTarget.set(...(view.at ?? [0, 0, 0]));
+      viewPosition.setFromSpherical(viewSpherical.set(...view.from)).add(viewTarget);
+    };
+    let station = goal();
+    let transit: { fromPosition: THREE.Vector3; fromTarget: THREE.Vector3; t: number } | null = null;
+    const park = () => {
+      resolve(station.view);
+      camera.position.copy(viewPosition);
+      controls.target.copy(viewTarget);
+      camera.lookAt(viewTarget);
     };
 
     /* ----- picking: a click is a press and release without a drag ----- */
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    const pick = (event: PointerEvent): ClickAction | null => {
+    const pick = (event: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hit = raycaster.intersectObjects(clickTargets, false)[0];
-      return hit ? (hit.object.userData.action as ClickAction) : null;
+      return raycaster.intersectObjects(clickTargets, false)[0]?.object ?? null;
     };
     let press: { x: number; y: number } | null = null;
     const onPointerDown = (event: PointerEvent) => {
@@ -1425,19 +1787,27 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
       if (!press) return;
       const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y);
       press = null;
-      if (moved > 6 || flight) return;
-      const action = pick(event);
-      if (action) actions[action]();
+      const state = stateRef.current;
+      if (moved > 6) {
+        if (state.tourStop && !state.focus && !state.game) emit({ type: 'exitTour' }); // dragging takes the camera back
+        return;
+      }
+      if (transit || state.game) return;
+      const hit = pick(event);
+      if (hit) actions[hit.userData.action as ClickAction](hit.userData.index as number);
+      else if (state.focus) emit({ type: 'background' });
     };
     const onPointerMove = (event: PointerEvent) => {
       if (event.buttons) return;
-      host.dataset.hot = pick(event) ? 'true' : 'false';
+      host.dataset.hot = !stateRef.current.game && pick(event) ? 'true' : 'false';
     };
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
 
     /* ----- sizing / visibility ----- */
+    let shiftX = 0;
+    let shiftY = 0;
     const resize = () => {
       const width = host.clientWidth;
       const height = host.clientHeight;
@@ -1448,6 +1818,9 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
       // Widen the lens on narrow stages so the room's width still fits.
       const frame = Math.max(FRAME_HEIGHT, FRAME_WIDTH / camera.aspect);
       camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(frame / 2 / CAMERA_DISTANCE));
+      // Slide the picture out from under the content panel.
+      if (Math.abs(shiftX) > 0.5 || Math.abs(shiftY) > 0.5) camera.setViewOffset(width, height, shiftX, shiftY, width, height);
+      else camera.clearViewOffset();
       camera.updateProjectionMatrix();
     };
     const resizeObserver = new ResizeObserver(resize);
@@ -1468,12 +1841,18 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
     let sampledFrames = 0;
     let sampledTime = 0;
     let nightMix = stateRef.current.night ? 1 : 0;
-    let deskHeight = stateRef.current.standing ? STAND_HEIGHT : SIT_HEIGHT;
+    let deskHeight = SIT_HEIGHT;
+    let chairTurn = 0.4;
     let lastSecond = -1;
     let lastScreenDraw = -1;
+    let ready = false;
     let raf = 0;
     drawClock(new Date());
     drawMainScreen(0);
+    park();
+    controls.enabled = station.key === 'overview';
+    host.dataset.flying = String(station.key !== 'overview');
+    reportToys(false);
 
     const tick = () => {
       raf = requestAnimationFrame(tick);
@@ -1498,11 +1877,13 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
       const state = stateRef.current;
       const ease = reducedMotion ? 1 : 1 - Math.exp(-dt * 3.2);
 
-      // Desk height + chair pulled back while standing
-      deskHeight += ((state.standing ? STAND_HEIGHT : SIT_HEIGHT) - deskHeight) * ease;
+      // Desk height + chair pulled back while standing; a click sends the chair round once
+      deskHeight += ((standingNow ? STAND_HEIGHT : SIT_HEIGHT) - deskHeight) * ease;
       desk.position.y = deskHeight;
-      chair.position.z += ((state.standing ? 1.02 : 0.62) - chair.position.z) * ease;
-      chair.rotation.y += ((state.standing ? 0.95 : 0.4) - chair.rotation.y) * ease;
+      chair.position.z += ((standingNow ? 1.02 : 0.62) - chair.position.z) * ease;
+      chairTurn += ((standingNow ? 0.95 : 0.4) - chairTurn) * ease;
+      chairSpin *= reducedMotion ? 0 : Math.exp(-dt * 2.4);
+      chair.rotation.y = chairTurn + chairSpin;
 
       // Day <-> night
       nightMix += ((state.night ? 1 : 0) - nightMix) * ease;
@@ -1513,9 +1894,11 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
       renderer.toneMappingExposure = lerp(1.12, 1.3, m);
       scene.environmentIntensity = lerp(0.4, 0.06, m);
 
-      // Case RGB: colour eases to the chosen mode and breathes softly
-      rgbColor.lerp(rgbTarget, ease);
-      rgbPower += (rgbPowerTarget - rgbPower) * ease;
+      // Case RGB: colour eases to the chosen mode and breathes softly; rainbow and the light show cycle the hue
+      party = Math.max(0, party - dt);
+      if (party || RGB_MODES[rgbIndex] === 'rainbow') rgbTarget.setHSL((time * (party ? 0.9 : 0.12)) % 1, 0.9, 0.62);
+      rgbColor.lerp(rgbTarget, party ? 1 : ease);
+      rgbPower += ((party ? 1 : rgbPowerTarget) - rgbPower) * ease;
       const breath = reducedMotion ? 1 : 0.82 + 0.18 * Math.sin(time * 1.6);
       rgbMat.color.copy(rgbColor).multiplyScalar(rgbPower * breath * lerp(1.0, 1.25, m));
       pcLight.color.copy(rgbColor);
@@ -1524,64 +1907,133 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
       pcSpill.intensity = rgbPower * breath * lerp(0.0, 0.35, m);
       matEdge.color.copy(rgbColor).multiplyScalar(0.25 + 0.45 * m);
 
-      // LED strip: steady or breathing
-      const ledLevel = ledBreathing && !reducedMotion ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 2.2)) : 1;
+      // LED strip: steady, breathing, or flashing during the light show
+      const ledLevel = party
+        ? 0.3 + 0.7 * Math.abs(Math.sin(time * 9))
+        : ledBreathing && !reducedMotion
+          ? 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 2.2))
+          : 1;
       ledMat.color.setRGB(1.0 * ledLevel, 0.17 * ledLevel, 0.125 * ledLevel);
       ledGlowMat.opacity = ledLevel * lerp(0.22, 0.75, m);
       ledLight.intensity = ledLevel * lerp(0.06, 0.9, m);
       ledLight2.intensity = ledLevel * lerp(0.03, 0.4, m);
       screenLight.intensity = lerp(0.04, 0.55, m);
+      dinerLight.intensity += (dinerGlow * lerp(0.25, 0.9, m) - dinerLight.intensity) * ease;
 
+      // One-shot motions
+      for (let i = motions.length - 1; i >= 0; i--) {
+        const motion = motions[i];
+        if (motion.delay > 0) {
+          motion.delay -= dt;
+          continue;
+        }
+        motion.t = Math.min(1, motion.t + dt / (reducedMotion ? 0.01 : 0.7));
+        const k = motion.t;
+        if (motion.kind === 'hop') {
+          motion.object.position.y = motion.baseY + Math.sin(Math.PI * k) * 0.06 * motion.object.scale.y;
+          motion.object.rotation[motion.axis] = motion.baseRot + Math.PI * 2 * k * k * (3 - 2 * k);
+        } else {
+          motion.object.rotation[motion.axis] = motion.baseRot + Math.sin(k * Math.PI * 5) * 0.35 * (1 - k);
+        }
+        if (k === 1) {
+          motion.object.position.y = motion.baseY;
+          motion.object.rotation[motion.axis] = motion.baseRot;
+          motions.splice(i, 1);
+        }
+      }
+      if (keyMesh && keyPresses.size) {
+        keyPresses.forEach((t, index) => {
+          const next = Math.min(1, t + dt / 0.22);
+          const [x, y, z] = keySlots[index];
+          keyDummy.position.set(x, y - Math.sin(Math.PI * next) * 0.0045, z);
+          keyDummy.updateMatrix();
+          keyMesh!.setMatrixAt(index, keyDummy.matrix);
+          if (next === 1) keyPresses.delete(index);
+          else keyPresses.set(index, next);
+        });
+        keyMesh.instanceMatrix.needsUpdate = true;
+      }
+
+      fanSpeed += ((fanOn ? 14 : 0) - fanSpeed) * Math.min(1, dt * 1.6);
       if (!reducedMotion) {
         spinners.forEach((rotor, i) => {
           rotor.rotation.y += dt * (22 + (i % 3) * 3) * (0.25 + 0.75 * rgbPower);
         });
-        deskFanRotor.rotation.z += dt * 14;
-        // Gentle idle sway once the visitor lets go.
-        if (!flight && !interacting && performance.now() - lastInteraction > 2500) {
-          offset.copy(camera.position).sub(controls.target);
-          spherical.setFromVector3(offset);
-          const goal = BASE_AZIMUTH + Math.sin(time * 0.22) * 0.26;
-          spherical.theta += (goal - spherical.theta) * Math.min(1, dt * 0.6);
-          offset.setFromSpherical(spherical);
-          camera.position.copy(controls.target).add(offset);
-        }
+        deskFanRotor.rotation.z += dt * fanSpeed;
       }
 
-      // Clock: redraw once a second (the colon blinks); main screen: ~10 fps
+      // Clock: redraw once a second (the colon blinks)
       const now = new Date();
-      if (now.getSeconds() !== lastSecond) {
+      const newSecond = now.getSeconds() !== lastSecond;
+      if (newSecond) {
         lastSecond = now.getSeconds();
         drawClock(now);
-        if (screenMode === 'desktop') drawMainScreen(time);
       }
-      if (!reducedMotion && screenMode === 'game' && time - lastScreenDraw > 0.1) {
+      // Main screen: the game while a round is on, otherwise the ambient picture at ~10 fps
+      if (state.game && state.game !== gameRound) startGame(state.game);
+      if (!state.game && gameRound) {
+        gameRound = 0;
+        pressed.clear();
+        drawMainScreen(time);
+      }
+      if (gameRound) stepGame(dt, time);
+      else if (newSecond && screenMode === 'desktop') drawMainScreen(time);
+      else if (!reducedMotion && screenMode === 'game' && time - lastScreenDraw > 0.1) {
         lastScreenDraw = time;
         drawMainScreen(time);
       }
 
-      // Camera dive toward the clicked object, then hand over to the page transition.
-      if (flight) {
-        flight.t = Math.min(1, flight.t + dt / 0.9);
-        const k = flight.t * flight.t * (3 - 2 * flight.t);
-        anchors[flight.key].getWorldPosition(anchorPosition);
-        offset.copy(camera.position).sub(controls.target);
-        controls.target.lerpVectors(flight.from, anchorPosition, k);
-        offset.setLength(lerp(flight.distance, 2.4, k));
-        camera.position.copy(controls.target).add(offset);
+      // Camera: glide to wherever the page says (section, tour stop, game), or roam freely in the overview
+      const next = goal();
+      if (next.key !== station.key) {
+        station = next;
+        transit = reducedMotion ? null : { fromPosition: camera.position.clone(), fromTarget: controls.target.clone(), t: 0 };
+        controls.enabled = false;
+        host.dataset.flying = 'true';
+        if (!transit) park();
+      }
+      if (transit) {
+        transit.t = Math.min(1, transit.t + dt / 1.1);
+        const k = transit.t < 0.5 ? 4 * transit.t ** 3 : 1 - (-2 * transit.t + 2) ** 3 / 2;
+        resolve(station.view);
+        camera.position.lerpVectors(transit.fromPosition, viewPosition, k);
+        controls.target.lerpVectors(transit.fromTarget, viewTarget, k);
         camera.lookAt(controls.target);
-        if (flight.t === 1) {
-          const { key } = flight;
-          flight = null; // the camera stays where it landed; the route change unmounts the scene
-          onHotspotRef.current?.(key);
-        }
+        if (transit.t === 1) transit = null;
+      } else if (station.key !== 'overview') {
+        park(); // stay on the object even while the desk moves
       } else {
+        if (!controls.enabled) {
+          controls.enabled = true;
+          host.dataset.flying = 'false';
+          lastInteraction = performance.now();
+        }
+        // Gentle idle sway once the visitor lets go.
+        if (!reducedMotion && !interacting && performance.now() - lastInteraction > 2500) {
+          offset.copy(camera.position).sub(controls.target);
+          spherical.setFromVector3(offset);
+          const sway = BASE_AZIMUTH + Math.sin(time * 0.22) * 0.26;
+          spherical.theta += (sway - spherical.theta) * Math.min(1, dt * 0.6);
+          offset.setFromSpherical(spherical);
+          camera.position.copy(controls.target).add(offset);
+        }
         controls.update();
       }
 
-      // Pin each label to its object.
+      // Frame the object beside (or above) the content panel.
       const width = host.clientWidth;
       const height = host.clientHeight;
+      const goalX = state.focus && state.panel === 'side' ? width * 0.29 : 0;
+      const goalY = state.focus && state.panel === 'bottom' ? height * 0.3 : 0;
+      if (Math.abs(goalX - shiftX) > 0.5 || Math.abs(goalY - shiftY) > 0.5) {
+        shiftX += (goalX - shiftX) * (reducedMotion ? 1 : Math.min(1, dt * 4));
+        shiftY += (goalY - shiftY) * (reducedMotion ? 1 : Math.min(1, dt * 4));
+        if (Math.abs(goalX - shiftX) <= 0.5) shiftX = goalX;
+        if (Math.abs(goalY - shiftY) <= 0.5) shiftY = goalY;
+        resize();
+      }
+
+      // Pin each label to its object.
       anchorKeys.forEach((key) => {
         const label = labelRefs.current[key];
         if (!label) return;
@@ -1592,16 +2044,21 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
       });
 
       renderer.render(scene, camera);
+      if (!ready) {
+        ready = true;
+        callbacksRef.current.onReady?.();
+      }
     };
     tick();
 
     return () => {
       cancelAnimationFrame(raf);
-      flyRef.current = null;
       delete host.dataset.flying;
       delete host.dataset.hot;
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointerup', onPointerUp);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
@@ -1635,7 +2092,7 @@ export default function RoomScene({ standing, night, hotspots, onHotspot }: Room
           }}
           type="button"
           className={LABEL_ON_LEFT[hotspot.key] ? `${styles.hotspot} ${styles.hotspotLeft}` : styles.hotspot}
-          onClick={() => flyRef.current?.(hotspot.key)}
+          onClick={() => onHotspot?.(hotspot.key)}
         >
           <span className={styles.hotspotDot} aria-hidden="true" />
           <span className={styles.hotspotLabel}>{hotspot.label}</span>

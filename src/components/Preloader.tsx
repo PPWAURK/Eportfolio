@@ -5,7 +5,7 @@ import { useLang } from '@/i18n/context';
 import { dict } from '@/i18n/dict';
 import styles from './Preloader.module.css';
 
-export default function Preloader() {
+export default function Preloader({ ready = true }: { ready?: boolean }) {
   const { lang } = useLang();
   // Always start hidden so server and client render the same initial HTML.
   // The decision to show is made after mount (below), avoiding hydration mismatch.
@@ -25,11 +25,11 @@ export default function Preloader() {
   }, []);
 
   const finish = useCallback(() => {
-    if (done) return;
+    if (done || !ready) return;
     setDone(true);
     if (intervalRef.current) clearInterval(intervalRef.current);
     setTimeout(() => setVisible(false), 720);
-  }, [done]);
+  }, [done, ready]);
 
   useEffect(() => {
     if (!visible || done) return;
@@ -72,7 +72,7 @@ export default function Preloader() {
         <span className={styles.label}>{dict.preloader.subtitle[lang]}</span>
         <span className={styles.counter}>{String(count).padStart(3, '0')}</span>
       </div>
-      <span className={styles.skip}>{dict.preloader.enter[lang]}</span>
+      <span className={styles.skip}>{ready && count === 100 ? dict.preloader.enter[lang] : dict.room.loading[lang]}</span>
     </div>
   );
 }

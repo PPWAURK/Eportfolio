@@ -1,125 +1,40 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import ScrambleText from '@/components/ScrambleText';
-import ScrollVelocity from '@/components/ScrollVelocity';
-import MagneticWrapper from '@/components/MagneticWrapper';
-import CircularText from '@/components/CircularText';
-import StarBorder from '@/components/StarBorder';
-import ProjectCover from '@/components/ProjectCover';
-import HeroRoom from '@/components/HeroRoom';
 import { projects } from '@/data/projects';
 import { useLang } from '@/i18n/context';
-import { dict } from '@/i18n/dict';
+import { dict, pickTuple } from '@/i18n/dict';
+import { SECTIONS } from '@/lib/sections';
 import styles from './page.module.css';
 
+/**
+ * The home route is the room itself (see RoomShell). This is its text version:
+ * what search engines, screen readers and browsers without WebGL get.
+ */
 export default function Home() {
   const { lang } = useLang();
-  const [hoveredProject, setHoveredProject] = useState(0);
-  const featured = projects.slice(0, 5);
-  const active = projects[hoveredProject];
 
   return (
-    <>
-      {/* Hero */}
-      <div className={styles.hero}>
-        <div className={styles.heroText}>
-        <div className={styles.heroTag}>
-          {dict.home.heroTag[lang]}
-        </div>
-        <h1 className={styles.heroTitle}>
-          <ScrambleText text="CODE" />
-        </h1>
-        <h1 className={styles.heroTitleRow}>
-          <ScrambleText text="PHOTO" />
-          <CircularText text="OPEN ★ 2026 ★ PARIS ★ " />
-        </h1>
-        <div className={styles.heroDesc}>
-          <p className={styles.descZh}>{dict.home.bio[lang]}</p>
-        </div>
-        <div className={styles.heroCta}>
-          <MagneticWrapper>
-            <StarBorder>
-              <Link href="/projects" className={styles.ctaPrimary}>
-                {dict.home.ctaProjects[lang]}
-              </Link>
-            </StarBorder>
-          </MagneticWrapper>
-          <MagneticWrapper>
-            <Link href="/cv.pdf" className={styles.ctaSecondary}>
-              {dict.home.ctaCv[lang]}
-            </Link>
-          </MagneticWrapper>
-        </div>
-        </div>
-        <div className={styles.heroRoom}>
-          <HeroRoom />
-        </div>
-      </div>
-
-      {/* Scroll-velocity marquee */}
-      <ScrollVelocity />
-
-      {/* Featured Projects */}
-      <div className={styles.featured}>
-        <div className={styles.featuredHeader}>
-          <div>
-            <div className={styles.featuredLabel}>
-              {dict.home.featuredLabel[lang]}
-            </div>
-            <div className={styles.featuredTitle}>{dict.home.featuredTitle[lang]}</div>
-          </div>
-          <Link href="/projects" className={styles.featuredAll}>
-            {dict.home.featuredAll[lang]}
-          </Link>
-        </div>
-        <div className={styles.featuredGrid}>
-          {/* Preview panel */}
-          <Link href={`/projects/${active.slug}`} className={styles.previewWrap}>
-            <div className={styles.preview}>
-              <ProjectCover project={active} />
-            </div>
-            <div className={styles.previewMeta}>
-              <div className={styles.previewTitle}>{active.t}</div>
-              <div className={styles.previewType}>{active.catLabel}</div>
-            </div>
-          </Link>
-          {/* List */}
-          <div
-            className={styles.projectList}
-            onMouseLeave={() => setHoveredProject(0)}
-          >
-            {featured.map((p, i) => (
-              <Link
-                key={p.slug}
-                href={`/projects/${p.slug}`}
-                className={styles.projectRow}
-                style={{
-                  opacity: hoveredProject === i ? 1 : 0.4,
-                  paddingLeft: hoveredProject === i ? 14 : 4,
-                }}
-                onMouseEnter={() => setHoveredProject(i)}
-              >
-                <span className={styles.projectNum}>
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                <span className={styles.projectName}>{p.t}</span>
-                <span className={styles.projectTag}>{p.catLabel}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* About teaser */}
-      <div className={styles.aboutTeaser}>
-        <div className={styles.aboutLabel}>{dict.home.aboutLabel[lang]}</div>
-        <p className={styles.aboutText}>{dict.home.aboutText[lang]}</p>
-        <Link href="/about" className={styles.aboutLink}>
-          {dict.home.aboutLink[lang]}
-        </Link>
-      </div>
-    </>
+    <div className={styles.intro}>
+      <p className={styles.tag}>{dict.home.heroTag[lang]}</p>
+      <h1 className={styles.title}>王世洪 · Shihong Wang</h1>
+      <p className={styles.lead}>{dict.room.intro[lang]}</p>
+      <p className={styles.bio}>{dict.home.bio[lang]}</p>
+      <ul className={styles.links}>
+        {SECTIONS.map(({ key, route }) => (
+          <li key={key}>
+            <Link href={route}>{dict.nav[key][lang]}</Link>
+          </li>
+        ))}
+      </ul>
+      <h2 className={styles.subtitle}>{dict.home.featuredTitle[lang]}</h2>
+      <ul className={styles.projects}>
+        {projects.map((project) => (
+          <li key={project.slug}>
+            <Link href={`/projects/${project.slug}`}>{project.t}</Link> — {pickTuple(project.desc, lang)}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

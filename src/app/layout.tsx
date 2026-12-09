@@ -5,10 +5,7 @@ import {
   Space_Grotesk,
   Space_Mono,
 } from "next/font/google";
-import Nav from "@/components/Nav";
-import Footer from "@/components/Footer";
-import Preloader from "@/components/Preloader";
-import WipeTransition from "@/components/WipeTransition";
+import RoomShell from "@/components/RoomShell";
 import ClickSpark from "@/components/ClickSpark";
 import { LanguageProvider } from "@/i18n/context";
 import "@/styles/globals.css";
@@ -38,6 +35,7 @@ const spaceMono = Space_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://shihongwang.fr.eu.org"),
   title: "王世洪 | 全栈开发者·风光摄影 | Eric Wang",
   description:
     "Full-stack developer in Paris, pursuing a Master's in Network Engineering at Université Paris Cité. Landscape photographer. 全栈开发者，巴黎西岱大学网络工程硕士在读，风光摄影爱好者。",
@@ -67,11 +65,7 @@ export default function RootLayout({
     >
       <body>
         <LanguageProvider>
-          <Nav />
-          <WipeTransition />
-          <main style={{ paddingTop: 64 }}>{children}</main>
-          <Footer />
-          <Preloader />
+          <RoomShell>{children}</RoomShell>
           <ClickSpark />
         </LanguageProvider>
       </body>
